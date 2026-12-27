@@ -123,14 +123,20 @@ if page == "Salary Dashboard":
 
     try:
 
-        data = pd.read_excel(
-            Path(__file__).parent / "data" / "raw" / "employee_train.xlsx"
+        base_path = Path(__file__).parent / "data" / "processed"
+
+        salary_by_job = pd.read_csv(
+            base_path / "salary_by_designation.csv"
         )
 
-        st.success("Employee dataset loaded successfully!")
+        salary_by_city = pd.read_csv(
+            base_path / "salary_by_city.csv"
+        )
+
+        st.success("Aggregated salary data loaded successfully!")
 
         designations = sorted(
-            data["Designation"].dropna().unique()
+            salary_by_job["Designation"].dropna().unique()
         )
 
         selected_designation = st.sidebar.selectbox(
@@ -138,67 +144,89 @@ if page == "Salary Dashboard":
             ["All"] + list(designations)
         )
 
-        filtered_data = data.copy()
-
         if selected_designation != "All":
-            filtered_data = filtered_data[
-                filtered_data["Designation"] == selected_designation
+
+            filtered_jobs = salary_by_job[
+                salary_by_job["Designation"] == selected_designation
             ]
 
-        total_employees = len(filtered_data)
+        else:
 
-        average_salary = filtered_data["Salary"].mean()
+            filtered_jobs = salary_by_job.copy()
 
-        highest_salary = filtered_data["Salary"].max()
+        total_employees = int(
+            filtered_jobs["Employee_Count"].sum()
+        )
+
+        average_salary = (
+            (
+                filtered_jobs["Average_Salary"]
+                * filtered_jobs["Employee_Count"]
+            ).sum() / total_employees
+            if total_employees > 0 else 0
+        )
+
+        highest_group_average = (
+            filtered_jobs["Average_Salary"].max()
+            if total_employees > 0 else 0
+        )
 
         col1, col2, col3 = st.columns(3)
 
-        col1.metric("Total Employees", f"{total_employees:,}")
+        col1.metric(
+            "Employees Represented",
+            f"{total_employees:,}"
+        )
 
         col2.metric(
             "Average Salary",
-            f"₹{average_salary:,.0f}" if total_employees else "₹0"
+            f"₹{average_salary:,.0f}"
         )
 
         col3.metric(
-            "Highest Salary",
-            f"₹{highest_salary:,.0f}" if total_employees else "₹0"
+            "Highest Group Average",
+            f"₹{highest_group_average:,.0f}"
         )
 
         st.divider()
 
         st.subheader("Average Salary by Designation")
 
-        salary_by_job = (
-            filtered_data.groupby("Designation")["Salary"]
-            .mean()
+        job_chart = (
+            filtered_jobs.set_index("Designation")["Average_Salary"]
             .sort_values(ascending=False)
         )
 
-        st.bar_chart(salary_by_job.head(10))
+        st.bar_chart(job_chart.head(10))
 
         st.subheader("Average Salary by City")
 
-        salary_by_city = (
-            filtered_data.groupby("JobCity")["Salary"]
-            .mean()
+        city_chart = (
+            salary_by_city.set_index("JobCity")["Average_Salary"]
             .sort_values(ascending=False)
         )
 
-        st.bar_chart(salary_by_city.head(10))
-
-        st.subheader("Employee Records")
-
-        st.dataframe(filtered_data, use_container_width=True)
+        st.bar_chart(city_chart.head(10))
 
         st.caption(
-            "Salary figures are historical dataset observations, "
+            "Salary figures are historical aggregated dataset observations, "
             "not current market salary estimates."
+        )
+
+        st.info(
+            "Individual employee records are not displayed."
+        )
+
+    except FileNotFoundError:
+
+        st.error(
+            "Salary summary files were not found. "
+            "Please check the data/processed folder."
         )
 
     except Exception as error:
 
-        st.error(f"Could not load salary dataset: {error}")
+        st.error(f"Could not load salary dashboard: {error}")
 
 
 # ==========================================
@@ -229,7 +257,9 @@ elif page == "AI Resume Analyzer":
 
         elif not resume_text.strip():
 
-            st.warning("No readable text found. Please upload another resume.")
+            st.warning(
+                "No readable text found. Please upload another resume."
+            )
 
         else:
 

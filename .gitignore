@@ -1,7 +1,25 @@
-.streamlit/secrets.toml
+
+# Python files
 __pycache__/
 *.pyc
+
+# Virtual environments
 .venv/
 venv/
+
+# Secrets
+.streamlit/secrets.toml
 .env
-data/
+
+# Ignore private datasets and processed files
+data/*
+
+# Allow only the processed folder
+!data/processed/
+
+# Ignore all processed files by default
+data/processed/*
+
+# Allow the two aggregated salary files
+!data/processed/salary_by_city.csv
+!data/processed/salary_by_designation.csv
